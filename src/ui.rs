@@ -57,6 +57,7 @@ pub struct App {
     view: View,
     timeline_inner: Rect,
     should_quit: bool,
+    vim_cmd: Option<String>,
 }
 
 impl App {
@@ -72,6 +73,7 @@ impl App {
             },
             timeline_inner: Rect::default(),
             should_quit: false,
+            vim_cmd: None,
         }
     }
 
@@ -203,6 +205,35 @@ impl App {
             .modifiers
             .contains(KeyModifiers::SHIFT);
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        if ctrl && matches!(key.code, KeyCode::Char('c')) {
+            self.should_quit = true;
+            return;
+        }
+        if let Some(mut cmd) = self.vim_cmd.take() {
+            match key.code {
+                KeyCode::Enter => {
+                    if matches!(cmd.as_str(), "q" | "q!" | "wq" | "wq!" | "x" | "quit" | "exit") {
+                        self.should_quit = true;
+                    }
+                }
+                KeyCode::Esc => {}
+                KeyCode::Backspace => {
+                    if cmd.pop().is_some() {
+                        self.vim_cmd = Some(cmd);
+                    }
+                }
+                KeyCode::Char(c) if !ctrl => {
+                    cmd.push(c);
+                    self.vim_cmd = Some(cmd);
+                }
+                _ => {}
+            }
+            return;
+        }
+        if key.code == KeyCode::Char(':') && !ctrl {
+            self.vim_cmd = Some(String::new());
+            return;
+        }
         match key.code {
             KeyCode::Char('q') => self.should_quit = true,
             KeyCode::Char('c') if ctrl => self.should_quit = true,
